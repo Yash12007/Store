@@ -1,6 +1,21 @@
 # Store by Yash12007
 
-This is a modern web-based software store developed by [Yash12007](https://www.yash12007.com), designed to showcase and sell applications, tools, and utilities. The store features a clean, user-friendly interface that includes dynamic product details, purchase and download options, and a stock availability display.
+This is a React/Vite storefront developed by [Yash12007](https://www.yash12007.com), designed to showcase and sell applications, tools, and utilities. The store features a clean, user-friendly interface that includes dynamic product details, purchase and download options, and a stock availability display.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Use Node.js 18.0 or newer. This project intentionally pins Vite 5.4.21 for compatibility with Node.js 18. Avoid `npm audit fix --force`: it can replace the pinned Vite version with a major release requiring a newer Node.js runtime.
+
+Create a production build with `npm run build`; Vite writes the deployable site to `dist/`.
+
+`Apps/` and `contents/` are integration-owned data directories. They must remain at the project root and must not be moved or edited by this frontend build. The React app fetches app records at `/Apps/<id>.json` and `/Apps/index.json`; the build intentionally excludes both directories so the other server can continue updating them through the GitHub API. Deploy the React `dist/` output alongside the existing root-level data routes, or configure the server to serve those routes from their existing location.
+
+The root `index.html` is the Vite entry point. React source lives in `src/`, with the existing visual stylesheet retained at `styles.css`.
 
 ---
 
