@@ -13,7 +13,7 @@ Use Node.js 18.0 or newer. This project intentionally pins Vite 5.4.21 for compa
 
 Create a production build with `npm run build`; Vite writes the deployable site to `dist/`.
 
-`Apps/` and `contents/` are integration-owned data directories. They must remain at the project root and must not be moved or edited by this frontend build. The React app fetches app records at `/Apps/<id>.json` and `/Apps/index.json`; the build intentionally excludes both directories so the other server can continue updating them through the GitHub API. Deploy the React `dist/` output alongside the existing root-level data routes, or configure the server to serve those routes from their existing location.
+`Apps/` and `contents/` are integration-owned data directories. Keep the originals at the project root as the source of truth for the other server/GitHub API; do not move or edit them as part of the frontend build. Matching copies live in `public/Apps/`, `public/contents/`, and `public/store_ads.json`, and Vite copies these to the corresponding paths in `dist/` so the static site can serve `/Apps/<id>.json`, `/Apps/index.json`, `/contents/...`, and `/store_ads.json`. If the integration data changes, sync the public copies before building and deploying.
 
 The root `index.html` is the Vite entry point. React source lives in `src/`, with the existing visual stylesheet retained at `styles.css`.
 

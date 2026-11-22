@@ -1,0 +1,19 @@
+{
+  "id": "whirlsen-app",
+  "Name": "Whirlsen Mobile Dev Tools",
+  "description": "Android mobile developer tools with a Bluetooth keyboard, AI coding assistant, API tester, encryption, and Base64 utilities.",
+  "Publisher": "Yash12007",
+  "PublisherEmail": "info@yash12007.com",
+  "PublisherLogo": "https://www.yash12007.com/192x192.png",
+  "DN": "https://play.google.com/store/apps/details?id=com.yash12007.whirlsen",
+  "createdAt": "",
+  "scan": {
+    "safe": "",
+    "score": 0,
+    "checks": {
+      "https": "",
+      "reachable": "",
+      "sizeValid": ""
+    }
+  }
+}
