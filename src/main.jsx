@@ -16,6 +16,57 @@ function productId(product) {
   return product.ID || product.id;
 }
 
+function summarizeRatings(values) {
+  const ratings = values
+    .map((value) => Number(value?.rating ?? value))
+    .filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+  return ratings.length
+    ? { average: ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length, count: ratings.length }
+    : null;
+}
+
+function createSoftwareApplicationSchema(product, url, ratingSummary) {
+  const amount = String(product.Price || product.price || "0");
+  const schema = {
+    "@type": "SoftwareApplication",
+    name: product.Name,
+    description: product.Description,
+    url,
+    applicationCategory: product.Type || product.type || "UtilitiesApplication",
+    operatingSystem: "Windows, Android, Web",
+    fileSize: product.Size || product.size || "42 MB",
+    image: product.Image?.[0] || BRAND_IMAGE,
+    offers: {
+      "@type": "Offer",
+      price: Number(amount.replace(/[^0-9.]/g, "")) || 0,
+      priceCurrency: amount.includes("₹") ? "INR" : "USD",
+      priceValidUntil: "2027-12-31",
+      availability: "https://schema.org/InStock",
+    },
+    author: { "@type": "Organization", name: "Yash12007", url: "https://www.yash12007.com" },
+  };
+  if (ratingSummary) {
+    schema.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: Number(ratingSummary.average.toFixed(1)),
+      ratingCount: ratingSummary.count,
+      reviewCount: ratingSummary.count,
+      bestRating: 5,
+      worstRating: 1,
+    };
+  }
+  return schema;
+}
+
+function addJsonLdScript(id, schema) {
+  const script = document.createElement("script");
+  script.id = id;
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify(schema).replace(/</g, "\\u003c");
+  document.head.appendChild(script);
+  return () => script.remove();
+}
+
 async function shareProduct(product) {
   const id = productId(product);
   const url = new URL(window.location.href);
@@ -109,9 +160,8 @@ function App() {
       .then((response) => response.ok ? response.json() : null)
       .then((result) => {
         if (result?.status !== true || !Array.isArray(result.reviews) || !result.reviews.length) return null;
-        const ratings = result.reviews.map((review) => Number(review.rating)).filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5);
-        if (!ratings.length) return null;
-        return [id, { average: ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length, count: ratings.length }];
+        const summary = summarizeRatings(result.reviews);
+        return summary ? [id, summary] : null;
       }).catch(() => null)))
       .then((results) => {
         if (active) setProductRatings(Object.fromEntries(results.filter(Boolean)));
@@ -196,6 +246,43 @@ function App() {
     return result;
   }, [products, search, category, sort, platform]);
 
+  const hasPid = new URLSearchParams(window.location.search).has("PID");
+  const hasProductId = new URLSearchParams(window.location.search).has("id");
+  useEffect(() => {
+    if (selectedProduct || pidDetails || hasPid || hasProductId) return undefined;
+    const catalogUrl = "https://store.yash12007.com/";
+    const schema = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          name: "Yash12007 Store",
+          url: catalogUrl,
+          publisher: { "@type": "Organization", name: "Yash12007", url: "https://www.yash12007.com" },
+        },
+        {
+          "@type": "CollectionPage",
+          name: "Yash12007 Store products",
+          url: catalogUrl,
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: visibleProducts.map((product, index) => {
+              const id = productId(product);
+              const productUrl = new URL(catalogUrl);
+              productUrl.searchParams.set("id", id);
+              return {
+                "@type": "ListItem",
+                position: index + 1,
+                item: createSoftwareApplicationSchema(product, productUrl.toString(), productRatings[String(id)]),
+              };
+            }),
+          },
+        },
+      ],
+    };
+    return addJsonLdScript("yash12007CatalogJsonLdSchema", schema);
+  }, [hasPid, hasProductId, pidDetails, productRatings, selectedProduct, visibleProducts]);
+
   function openProduct(product) {
     const id = productId(product);
     window.history.pushState({ appID: id }, "", `?id=${encodeURIComponent(id)}`);
@@ -274,7 +361,8 @@ function ProductDetails({ product, onClose }) {
     return () => controller.abort();
   }, [id]);
 
-  const rating = reviews.length ? (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length).toFixed(1) : "New";
+  const ratingSummary = useMemo(() => summarizeRatings(reviews), [reviews]);
+  const rating = ratingSummary ? ratingSummary.average.toFixed(1) : "New";
   const images = Array.isArray(product.Image) ? product.Image : [];
   const mediaItems = [
     ...(product.YoutubeID || product.youtubeID || product.VideoID ? [{ type: "video", id: product.YoutubeID || product.youtubeID || product.VideoID, key: `video-${product.YoutubeID || product.youtubeID || product.VideoID}` }] : []),
@@ -285,16 +373,14 @@ function ProductDetails({ product, onClose }) {
   const publisherName = product.Publisher?.Name || product.Publisher?.name || product.PublisherName || product.publisherName || "Yash12007";
   const publisherUrl = product.Publisher?.URL || product.Publisher?.Url || product.Publisher?.url || product.PublisherURL || product.publisherUrl || "https://www.yash12007.com";
   const publisherEmail = product.Publisher?.Email || product.Publisher?.email || product.PublisherEmail || product.publisherEmail || "info@yash12007.com";
-  const amount = String(product.Price || product.price || "0");
-  const currency = amount.includes("₹") ? "INR" : "USD";
 
   useEffect(() => {
-    const old = document.getElementById("yash12007JsonLdSchema");
-    old?.remove();
-    const schema = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: product.Name, description: product.Description, applicationCategory: product.Type || product.type || "UtilitiesApplication", operatingSystem: "Windows, Android, Web", fileSize: product.Size || product.size || "42 MB", image: images[0] || BRAND_IMAGE, offers: { "@type": "Offer", price: Number(amount.replace(/[^0-9.]/g, "")) || 0, priceCurrency: currency, priceValidUntil: "2027-12-31", availability: "https://schema.org/InStock" }, author: { "@type": "Organization", name: "Yash12007", url: "https://www.yash12007.com" } };
-    const script = document.createElement("script"); script.id = "yash12007JsonLdSchema"; script.type = "application/ld+json"; script.textContent = JSON.stringify(schema); document.head.appendChild(script);
-    return () => script.remove();
-  }, [product, amount, currency, images]);
+    const schema = {
+      "@context": "https://schema.org",
+      ...createSoftwareApplicationSchema(product, window.location.href, ratingSummary),
+    };
+    return addJsonLdScript("yash12007JsonLdSchema", schema);
+  }, [product, ratingSummary]);
 
   async function submitReview(event) {
     event.preventDefault();
