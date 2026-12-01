@@ -16,6 +16,42 @@ function productId(product) {
   return product.ID || product.id;
 }
 
+async function shareProduct(product) {
+  const id = productId(product);
+  const url = new URL(window.location.href);
+  url.search = `?id=${encodeURIComponent(id)}`;
+  const shareData = {
+    title: product.Name || "Yash12007 Store product",
+    text: product.Description || `View ${product.Name || "this product"} at the Yash12007 Store.`,
+    url: url.toString(),
+  };
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      // Fall through to a share-link fallback if the device share sheet fails.
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareData.url);
+    window.dispatchEvent(new CustomEvent("store-share-status", { detail: "Product link copied to clipboard." }));
+  } catch {
+    const input = document.createElement("textarea");
+    input.value = shareData.url;
+    input.setAttribute("readonly", "");
+    input.style.position = "fixed";
+    input.style.opacity = "0";
+    document.body.appendChild(input);
+    input.select();
+    const copied = document.execCommand("copy");
+    input.remove();
+    window.dispatchEvent(new CustomEvent("store-share-status", { detail: copied ? "Product link copied to clipboard." : shareData.url }));
+  }
+}
+
 function App() {
   const [products, setProducts] = useState([]);
   const [publicApps, setPublicApps] = useState([]);
@@ -34,7 +70,8 @@ function App() {
   const [pidDetails, setPidDetails] = useState(null);
   const [banner, setBanner] = useState(null);
   const [loadError, setLoadError] = useState(false);
-  const [paymentMarkup, setPaymentMarkup] = useState(null);
+  const [productRatings, setProductRatings] = useState({});
+  const [shareNotice, setShareNotice] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -64,6 +101,34 @@ function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    const ids = products.map((product) => String(productId(product) || "")).filter(Boolean);
+    if (!ids.length) return () => { active = false; };
+
+    Promise.all(ids.map((id) => fetch(`https://shop.yash12007.com/api/reviews?product_id=${encodeURIComponent(id)}`, { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        if (result?.status !== true || !Array.isArray(result.reviews) || !result.reviews.length) return null;
+        const ratings = result.reviews.map((review) => Number(review.rating)).filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+        if (!ratings.length) return null;
+        return [id, { average: ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length, count: ratings.length }];
+      }).catch(() => null)))
+      .then((results) => {
+        if (active) setProductRatings(Object.fromEntries(results.filter(Boolean)));
+      });
+    return () => { active = false; };
+  }, [products]);
+
+  useEffect(() => {
+    const onShareStatus = (event) => {
+      setShareNotice(event.detail || "");
+      window.setTimeout(() => setShareNotice(""), 3500);
+    };
+    window.addEventListener("store-share-status", onShareStatus);
+    return () => window.removeEventListener("store-share-status", onShareStatus);
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
     const pid = params.get("PID");
@@ -89,38 +154,6 @@ function App() {
     }).catch(() => {});
     return () => { active = false; };
   }, [products, publicApps]);
-
-  useEffect(() => {
-    if (!selectedProduct) {
-      setPaymentMarkup(null);
-      return undefined;
-    }
-    const id = String(productId(selectedProduct) || "").trim().toLowerCase();
-    if (id === "seraav3") {
-      const script = document.createElement("script");
-      script.src = "https://www.paypal.com/sdk/js?client-id=ATF4xSULrRV_ac9MIxY_9ufs9o_WNjsRTfc7X8QiBNnbBu1CSIJ2cBrWobEm-bX-S31E457xk2qZOq7S&vault=true&intent=subscription";
-      script.dataset.sdkIntegrationSource = "button-factory";
-      script.onload = () => {
-        const target = document.getElementById("paypal-button-container-store") || document.getElementById("paypal-button-container-pid");
-        if (target && window.paypal?.Buttons) window.paypal.Buttons({ style: { shape: "rect", color: "silver", layout: "vertical", label: "subscribe" }, createSubscription: (_data, actions) => actions.subscription.create({ plan_id: "P-6KH30305YV902451YNDQ645Y" }), onApprove: (data) => console.log("Subscription completed:", data.subscriptionID) }).render(target);
-      };
-      document.body.appendChild(script);
-      setPaymentMarkup(<div id={new URLSearchParams(window.location.search).has("PID") ? "paypal-button-container-pid" : "paypal-button-container-store"} />);
-      return () => script.remove();
-    }
-    if (id === "metrica" || id === "nova-workspace") {
-      const product = id === "metrica" ? "HQS4y" : "grilt";
-      const script = document.createElement("script");
-      script.src = "https://payhip.com/payhip.js";
-      script.defer = true;
-      script.onload = () => window.Payhip?.initButtons?.();
-      document.body.appendChild(script);
-      setPaymentMarkup(<a href={`https://payhip.com/b/${product}`} className="payhip-buy-button" data-theme="grey" data-product={product}>Buy Now</a>);
-      return () => script.remove();
-    }
-    setPaymentMarkup(null);
-    return undefined;
-  }, [selectedProduct]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -189,7 +222,7 @@ function App() {
       </div>
     </header>
 
-    {selectedProduct ? <ProductDetails product={selectedProduct} onClose={closeDetails} paymentMarkup={paymentMarkup} /> : pidDetails ? <PidDetails details={pidDetails} onClose={closeDetails} paymentMarkup={paymentMarkup} /> : new URLSearchParams(window.location.search).has("PID") ? <section className="pid-detail-loading"><p>Loading app details…</p></section> : <>
+    {selectedProduct ? <ProductDetails product={selectedProduct} onClose={closeDetails} /> : pidDetails ? <PidDetails details={pidDetails} onClose={closeDetails} /> : new URLSearchParams(window.location.search).has("PID") ? <section className="pid-detail-loading"><p>Loading app details…</p></section> : <>
     {banner && <div className="hero-banner-wrapper"><a className="hero-banner-frame" href={banner.click || banner.link_to_trigger_on_click_banner || undefined} target="_blank" rel="noreferrer" style={{ backgroundImage: `url("${banner.BannerImage || banner.heroImage || BRAND_IMAGE}")` }} aria-label="Featured announcement" /></div>}
     <section className="platform-filter" aria-label="Filter apps by platform">
       <span className="platform-filter-label">Browse by platform</span>
@@ -212,7 +245,8 @@ function App() {
           <select className="catalog-sort" aria-label="Sort apps" value={sort} onChange={(event) => setSort(event.target.value)}><option value="featured">Sort: Featured</option><option value="price-low">Price: Low to high</option><option value="price-high">Price: High to low</option><option value="name">Name: A to Z</option></select>
         </div>
         <div className="catalog-meta"><span>Curated software</span><span><strong>{loadError ? "Catalog unavailable" : visibleProducts.length}</strong>{!loadError && ` ${visibleProducts.length === 1 ? "app" : "apps"}`}</span></div>
-        <div id="viewer">{visibleProducts.map((product) => <button type="button" className="product-box-card" key={productId(product)} onClick={() => openProduct(product)}><img src={product.Image?.[0] || BRAND_IMAGE} title={`${product.Name} icon`} alt={`${product.Name} application icon`} loading="lazy" /><b>{product.Name}</b><div className="box-card-price">{priceOf(product)}</div></button>)}{!loadError && products.length > 0 && visibleProducts.length === 0 && <p className="empty-state">No apps match your search yet.</p>}</div>
+        <div id="viewer">{visibleProducts.map((product) => { const summary = productRatings[String(productId(product))]; return <article className="product-box-card" key={productId(product)} onClick={() => openProduct(product)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openProduct(product); } }} role="button" tabIndex={0} aria-label={`View ${product.Name} details`}><img src={product.Image?.[0] || BRAND_IMAGE} title={`${product.Name} icon`} alt={`${product.Name} application icon`} loading="lazy" /><button type="button" className="product-card-share" aria-label={`Share ${product.Name}`} title={`Share ${product.Name}`} onClick={(event) => { event.stopPropagation(); event.preventDefault(); shareProduct(product); }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" /></svg></button><b>{product.Name}</b><span className="product-card-description" title={product.Description || ""}>{product.Description || ""}</span><span className="product-card-rating" aria-label={summary ? `${summary.average.toFixed(1)} out of 5 from ${summary.count} ratings` : "No ratings yet"}><strong>{summary ? summary.average.toFixed(1) : "—"}</strong><span className="product-rating-stars" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <span key={star} className={summary && star <= Math.round(summary.average) ? "filled" : ""}>★</span>)}</span><span className="product-rating-count">({summary?.count || 0})</span></span><span className="product-delivery-time">Delivery time: 0-1 day</span><div className="box-card-price">{priceOf(product)}</div></article>; })}{!loadError && products.length > 0 && visibleProducts.length === 0 && <p className="empty-state">No apps match your search yet.</p>}</div>
+        {shareNotice && <div className="store-share-status" role="status">{shareNotice.startsWith("http") ? <><span>Copy link:</span> <a href={shareNotice}>{shareNotice}</a></> : shareNotice}</div>}
         <h2 style={{ margin: "48px auto 18px" }}>Recommended for you</h2>
         <div id="publicApps">{publicApps.map((app) => <a className="PDABtn" key={app.id} href={`?PID=${encodeURIComponent(app.id)}`} onClick={(event) => { event.preventDefault(); window.history.pushState({}, "", `?PID=${encodeURIComponent(app.id)}`); setSelectedProduct(null); setPidDetails(null); fetch(`/Apps/${encodeURIComponent(app.id)}.json`).then((response) => { if (!response.ok) throw new Error("App details unavailable"); return response.json(); }).then((details) => setPidDetails({ ...details, catalogEntry: app })).catch(() => setPidDetails({ Name: app.Name, description: "App details are temporarily unavailable.", catalogEntry: app })); window.scrollTo(0, 0); }}><img src={app.logoURL || BRAND_IMAGE} width="100" height="100" alt="" loading="lazy" /><b>{app.Name}</b><p>Free Download</p></a>)}</div>
       </main>
@@ -221,7 +255,7 @@ function App() {
   </>;
 }
 
-function ProductDetails({ product, onClose, paymentMarkup }) {
+function ProductDetails({ product, onClose }) {
   const [reviews, setReviews] = useState([]);
   const [reviewState, setReviewState] = useState("loading");
   const [reviewMessage, setReviewMessage] = useState("");
@@ -247,6 +281,10 @@ function ProductDetails({ product, onClose, paymentMarkup }) {
     ...images.map((src, index) => ({ type: "image", src, key: `image-${index}-${src}` })),
   ];
   const install = product.PPF || "#";
+  const paymentOptions = normalizePaymentOptions(product.PaymentMethods || product.paymentMethods || product.payment_methods || product.PaymentOptions || product.paymentOptions);
+  const publisherName = product.Publisher?.Name || product.Publisher?.name || product.PublisherName || product.publisherName || "Yash12007";
+  const publisherUrl = product.Publisher?.URL || product.Publisher?.Url || product.Publisher?.url || product.PublisherURL || product.publisherUrl || "https://www.yash12007.com";
+  const publisherEmail = product.Publisher?.Email || product.Publisher?.email || product.PublisherEmail || product.publisherEmail || "info@yash12007.com";
   const amount = String(product.Price || product.price || "0");
   const currency = amount.includes("₹") ? "INR" : "USD";
 
@@ -281,16 +319,32 @@ function ProductDetails({ product, onClose, paymentMarkup }) {
 
   return <section id="detailedContainer" className="product-details-page">
     <button className="detail-back" type="button" onClick={onClose}>← Back to store</button>
-    <div className="detail-header-block" style={{ flexDirection: "column" }}>
-      <img id="detailAppLogo" src={images[0] || BRAND_IMAGE} alt={`${product.Name} icon`} className="app-logo-large" />
-      <div className="detail-header-info"><h1 className="detail-app-name">{product.Name}</h1><div className="detail-price-tag">{priceOf(product)}</div><p className="detail-short-description">{product.Description || "No short description available."}</p><a className="action-install-anchor" href={install} target="_blank" rel="noreferrer">Download Now</a><div className="detail-payment-option">{paymentMarkup}</div></div>
+    <div className="detail-header-block product-detail-header">
+      <div className="product-detail-identity"><img id="detailAppLogo" src={images[0] || BRAND_IMAGE} alt={`${product.Name} icon`} className="app-logo-large" /><div className="product-detail-title-group"><h1 className="detail-app-name">{product.Name}</h1><a className="product-developer-link" href={publisherUrl} target="_blank" rel="noreferrer">{publisherName}</a><a className="product-developer-email" href={`mailto:${publisherEmail}`}>{publisherEmail}</a></div></div>
+      <div className="detail-header-info"><div className="detail-price-tag">{priceOf(product)}</div><p className="product-delivery-time product-detail-delivery">Delivery time: 0-1 day</p></div>
     </div>
     <div className="app-spec-meta-grid">{[["File Weight / Size", product.Size || product.size || "0 MB"], ["System Type", product.Type || product.type || "Native Executable"], ["QC Quality Check", product.QC || product.qc || "Passed Verified"], ["Security Protocol", product.Security || product.security || "Sera Secured"]].map(([label, value]) => <div className="spec-meta-item" key={label}><div className="spec-meta-label">{label}</div><div className="spec-meta-value">{value}</div></div>)}</div>
+    <PaymentOptions options={paymentOptions} buyUrl={product.BuyURL || product.buyUrl || product.PPF || product.DN} price={priceOf(product)} />
+    <p className="detail-short-description product-detail-description">{product.Description || "No short description available."}</p>
     {mediaItems.length > 0 && <MediaCarousel key={id} items={mediaItems} productName={product.Name || "Product"} index={mediaIndex} onIndexChange={setMediaIndex} />}
     <div className="product-long-description"><h2>Detailed Specifications Analysis</h2><p>{product.LongDescription || product.longDescription || product.Description || "No additional specifications available."}</p></div>
     <div className="publisher-profile-card"><img src={product.Publisher?.Avatar || product.Publisher?.avatar || BRAND_IMAGE} alt="Publisher" className="publisher-avatar" /><div className="publisher-info-box"><h3>{product.Publisher?.Name || product.Publisher?.name || "Yash12007 Systems Network"}</h3><p><a href={`mailto:${product.Publisher?.Email || product.Publisher?.email || "info@yash12007.com"}`}>{product.Publisher?.Email || product.Publisher?.email || "info@yash12007.com"}</a></p><p>Verified System Software Distribution</p></div></div>
     <section id="appReviewsContainer" aria-busy={reviewState === "loading"}><div className="review-section-header"><h2>Product reviews &amp; ratings</h2><p>Ratings and customer feedback for {product.Name}.</p></div>{reviewMessage && <p className={`review-status ${reviewMessage.startsWith("Thank you") ? "is-success" : "is-error"}`} role="status">{reviewMessage}</p>}{reviewState === "loading" ? <p className="review-loading">Loading product reviews...</p> : reviewState === "error" ? <p className="review-error">Reviews are temporarily unavailable.</p> : <><div className="review-summary"><strong className="review-average">{rating}</strong><div className="review-summary-copy"><span className="review-stars" aria-label={`${rating} average rating`}>★★★★★</span><small>{reviews.length ? `Based on ${reviews.length} ${reviews.length === 1 ? "review" : "reviews"}` : "No ratings submitted yet"}</small></div></div><div className="review-layout"><form className="product-review-form" onSubmit={submitReview}><h3>Write a review</h3><p>Share your experience with this product.</p><div className="review-form-grid"><label className="review-field"><span>Your name</span><input className="review-input" name="reviewer_name" maxLength="80" autoComplete="name" required /></label><fieldset className="review-field review-field-full review-rating-field"><legend>Your rating</legend><div className="interactive-rating" role="radiogroup" aria-label="Choose a rating from 1 to 5 stars" onMouseLeave={() => setHoverRating(0)}>{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" className={`rating-star ${value <= (hoverRating || draftRating) ? "selected" : ""}`} role="radio" aria-checked={draftRating === value} aria-label={`${value} ${value === 1 ? "star" : "stars"}`} onMouseEnter={() => setHoverRating(value)} onFocus={() => setHoverRating(value)} onBlur={() => setHoverRating(0)} onClick={() => setDraftRating(value)}>★</button>)}</div><span className="rating-hint">{draftRating ? `${draftRating} out of 5 stars` : "Select a star rating"}</span></fieldset><label className="review-field review-field-full"><span>Review title (optional)</span><input className="review-input" name="title" maxLength="120" /></label><label className="review-field review-field-full"><span>Your review</span><textarea className="review-input" name="content" maxLength="2000" required /></label></div><button className="review-submit" type="submit" disabled={reviewBusy}>{reviewBusy ? "Submitting..." : "Submit review"}</button></form><div className="review-list" role="list">{reviews.length ? reviews.map((review, index) => <article className="review-item" role="listitem" key={review.review_id || review.id || index}><div className="review-item-header"><div className="review-item-author"><strong>{review.reviewer_name || review.author || "Customer"}</strong>{review.created_at && <span className="review-date">{new Date(review.created_at).toLocaleDateString()}</span>}</div><span className="review-stars">{"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}{"☆".repeat(5 - Math.max(0, Math.min(5, Number(review.rating) || 0)))}</span></div>{review.title && <h3>{review.title}</h3>}<p>{review.content || review.comment || review.text || "No written comment was provided."}</p></article>) : <p className="review-empty">Be the first to share a rating and written review for this product.</p>}</div></div></>}</section>
   </section>;
+}
+
+function normalizePaymentOptions(value) {
+  if (Array.isArray(value)) return value.map((option) => typeof option === "string" ? { name: option } : option).filter(Boolean);
+  if (typeof value === "string" && value.trim()) return value.split(/[,;]+/).map((name) => ({ name: name.trim() })).filter((option) => option.name);
+  return [];
+}
+
+function PaymentOptions({ options, buyUrl, price }) {
+  return <div className="payment-options-card">
+    <h2>Accepted payment methods</h2>
+    <div className="payment-methods-list">{options.map((option, index) => <div className="payment-method" key={`${option.name || option.provider || "method"}-${index}`}><span className="payment-method-check" aria-hidden="true">✓</span><span className="payment-option-copy"><strong>{option.name || option.provider || "Payment method"}</strong>{(option.description || option.details) && <small>{option.description || option.details}</small>}</span>{option.logo && <img className="payment-option-logo" src={option.logo} alt="" />}</div>)}</div>
+    <div className="payment-options-footer"><strong>{price}</strong><a className="action-install-anchor payment-buy-button" href={buyUrl || "#"} target="_blank" rel="noreferrer">Buy now</a></div>
+  </div>;
 }
 
 function MediaCarousel({ items, productName, index, onIndexChange }) {
@@ -312,7 +366,7 @@ function MediaCarousel({ items, productName, index, onIndexChange }) {
   </section>;
 }
 
-function PidDetails({ details, onClose, paymentMarkup }) {
+function PidDetails({ details, onClose }) {
   const app = details.catalogEntry || {};
   const scan = details.scan || {};
   const checks = scan.checks || {};
@@ -354,7 +408,7 @@ function PidDetails({ details, onClose, paymentMarkup }) {
   return <section id="PDADetailsContainer" className="pid-detail-enhanced">
     <button className="pid-detail-close" type="button" onClick={onClose}>Close</button>
     <div className="pid-detail-hero"><img src={app.logoURL || details.PublisherLogo || BRAND_IMAGE} alt={details.Name || app.Name || "App"} /><div><b>{details.Name || app.Name}</b><p>{details.description || details.Description || ""}</p><i>In-app purchase • ${app.price ?? "0"}</i></div></div>
-    <div className="pid-detail-actions"><a className="action-install-anchor" href={details.DN || "#"} target="_blank" rel="noreferrer">Download Now</a>{paymentMarkup}<button type="button" onClick={shareCurrentApp}>Share</button></div>{shareMessage && <p className="share-status" role="status">{shareMessage}</p>}
+    <div className="pid-detail-actions"><a className="action-install-anchor" href={details.DN || "#"} target="_blank" rel="noreferrer">Download Now</a><button type="button" onClick={shareCurrentApp}>Share</button></div><PaymentOptions options={normalizePaymentOptions(details.PaymentMethods || app.PaymentMethods)} buyUrl={details.PPF || details.DN} price={`$${app.price ?? "0"}`} />{shareMessage && <p className="share-status" role="status">{shareMessage}</p>}
     <b>Scan Results:</b><div className="pid-detail-scan">{[["Check", scan.safe ?? "N/A"], ["Score", scan.score == null ? "N/A" : `${scan.score}%`], ["HTTPS", checks.https ?? "N/A"], ["Reachable", checks.reachable ?? "N/A"], ["<500MB", checks.sizeValid ?? "N/A"]].map(([label, value]) => <div key={label}><b>{label}</b><p>{String(value)}</p></div>)}</div>
     <p>Published on: {details.createdAt ? new Date(details.createdAt).toLocaleString() : "N/A"}</p><b>Publisher:</b><div className="pid-detail-publisher"><img src={details.PublisherLogo || BRAND_IMAGE} alt="" /><div><b>{details.Publisher || "Yash12007"}</b><p>Email: <a href={`mailto:${details.PublisherEmail || "info@yash12007.com"}`}>{details.PublisherEmail || "info@yash12007.com"}</a></p></div></div>
   </section>;
