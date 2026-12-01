@@ -6,6 +6,9 @@
   "PublisherEmail": "info@yash12007.com",
   "PublisherLogo": "https://www.yash12007.com/192x192.png",
   "DN": "https://play.google.com/store/apps/details?id=com.yash12007.whirlsen",
+  "PaymentMethods": [
+    { "name": "Google Play", "provider": "Google Play", "description": "Payment methods available through your Google Play account", "url": "https://play.google.com/store/apps/details?id=com.yash12007.whirlsen" }
+  ],
   "createdAt": "",
   "scan": {
     "safe": "",

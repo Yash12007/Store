@@ -33,7 +33,7 @@ The storefront is built with React and Vite. Product catalog data and reviews ar
 
 ### Product data integration
 
-`Apps/` and `contents/` at the project root remain integration-owned source data. The `public/Apps/`, `public/contents/`, and `public/store_ads.json` files are deployment copies that Vite publishes at matching paths. Keep these public copies synchronized with their integration-owned sources before building and deploying; do not move the source directories.
+`Apps/` and `contents/` at the project root remain integration-owned source data. The `public/Apps/`, `public/contents/`, and `public/store_ads.json` files are deployment copies that Vite publishes at matching paths. Keep these public copies synchronized with their integration-owned sources before building and deploying; do not move the source directories. Product `PaymentMethods` lists accepted methods for the selected checkout provider; the checkout itself remains the authority for regional availability and eligibility.
 
 ## Contact
 

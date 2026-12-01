@@ -3,6 +3,10 @@
     "id": "app_1779959829794",
     "Name": "Sera Antivirus",
     "price": 30,
+    "PaymentMethods": [
+      { "name": "PayPal", "description": "PayPal subscription checkout", "url": "https://www.yash12007.com/Sera/#subscribe" },
+      { "name": "Card", "provider": "PayPal", "description": "Credit or debit card through PayPal", "url": "https://www.yash12007.com/Sera/#subscribe" }
+    ],
     "logoURL": "https://yash12007.com/Sera/Sera.png"
   },
   {
@@ -15,6 +19,9 @@
     "id": "whirlsen-app",
     "Name": "Whirlsen Mobile Dev Tools",
     "price": 0.99,
+    "PaymentMethods": [
+      { "name": "Google Play", "provider": "Google Play", "description": "Payment methods available through your Google Play account", "url": "https://play.google.com/store/apps/details?id=com.yash12007.whirlsen" }
+    ],
     "logoURL": "https://ik.imagekit.io/yash12007/products/Whirlsen_logo-e9f34215_v3ej919fm?tr=w-1500,h-1500,cm-pad_resize,bg-FFFFFF,q-80"
   }
 ]
