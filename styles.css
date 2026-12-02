@@ -19,8 +19,8 @@
 :root,
 html[data-theme="light"] {
     color-scheme: light;
-    --page-bg: #f7f8fa;
-    --surface: #ffffff;
+    --page-bg: linear-gradient(120deg, #fff, #cef);
+    --surface: #fff7;
     --surface-subtle: #f2f4f7;
     --surface-hover: #eef2f6;
     --text-main: #344054;
@@ -49,7 +49,7 @@ html[data-theme="light"] {
 
 html[data-theme="dark"] {
     color-scheme: dark;
-    --page-bg: #111318;
+    --page-bg: linear-gradient(120deg, #000, #333);
     --surface: #181b21;
     --surface-subtle: #20242c;
     --surface-hover: #252a33;
@@ -130,7 +130,7 @@ textarea {
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     backdrop-filter: blur(18px) saturate(160%);
     border: 1px solid color-mix(in srgb, var(--border-line) 72%, transparent);
-    border-radius: 20px;
+    border-radius: 50px;
     box-shadow: 0 10px 32px rgba(16, 24, 40, .10)
 }
 
@@ -153,7 +153,7 @@ textarea {
     width: 30px;
     height: 30px;
     margin-right: 10px;
-    border-radius: 6px
+    border-radius: 50%
 }
 
 .nav-search {
@@ -168,7 +168,7 @@ textarea {
     padding: 0 14px;
     background: var(--surface-subtle);
     border: 1px solid var(--border-line);
-    border-radius: 7px;
+    border-radius: 30px;
     color: var(--text-muted)
 }
 
@@ -223,7 +223,7 @@ textarea {
     justify-content: center;
     gap: 8px;
     padding: 0 14px;
-    border-radius: 6px;
+    border-radius: 30px;
     font-size: .84rem;
     font-weight: 600;
     line-height: 1;
@@ -366,7 +366,7 @@ html[data-theme="dark"] .action-install-anchor:hover {
     padding: 9px 15px;
     flex: 0 0 auto;
     border: 1px solid var(--border-line);
-    border-radius: 14px;
+    border-radius: 30px;
     background: color-mix(in srgb, var(--surface) 86%, transparent);
     color: var(--text-main);
     cursor: pointer;
@@ -424,7 +424,7 @@ html[data-theme="dark"] .action-install-anchor:hover {
     padding: 8px 14px;
     background: var(--surface);
     border: 1px solid var(--border-line);
-    border-radius: 6px;
+    border-radius: 20px;
     color: var(--text-main);
     font-size: .84rem;
     font-weight: 600;
@@ -488,6 +488,7 @@ html[data-theme="dark"] .action-install-anchor:hover {
     overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--border-line);
+    box-shadow: 0px 0px 100px 2px #fff3 inset;
     border-radius: 8px;
     color: var(--text-main);
     text-align: left;
@@ -671,65 +672,99 @@ html[data-theme="dark"] .action-install-anchor:hover {
     text-align: center
 }
 
-#publicApps {
-    width: 100%;
-    min-height: 120px;
-    display: flex;
-    justify-content: flex-start;
-    gap: 12px;
-    margin: 10px auto;
-    padding: 4px 2px 12px;
-    overflow-x: auto
+.special-events-section {
+    margin-top: 44px;
 }
 
-.PDABtn {
-    width: 150px;
-    min-width: 150px;
-    min-height: 166px;
+.special-events-section h2 {
+    margin: 0 0 18px;
+    color: var(--text-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+
+.special-events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+}
+
+.special-event-card {
+    min-height: 190px;
     display: flex;
-    flex: 0 0 150px;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin: 0;
-    padding: 14px;
+    padding: 20px;
     background: var(--surface);
     border: 1px solid var(--border-line);
-    border-radius: 8px;
+    border-radius: 12px;
     color: var(--text-main);
-    text-align: center;
-    text-decoration: none
+    box-shadow: 0 2px 8px rgba(16, 24, 40, .06);
 }
 
-.PDABtn:hover {
-    background: var(--surface-hover);
-    border-color: var(--border-strong);
-    color: var(--text-heading)
-}
-
-.PDABtn img {
-    width: 68px !important;
-    height: 68px !important;
-    margin-bottom: 8px;
+.special-event-image {
+    width: calc(100% + 40px);
+    height: 170px;
+    margin: -20px -20px 16px;
     object-fit: cover;
-    border-radius: 9px !important
+    background: var(--surface-subtle);
+    border-bottom: 1px solid var(--border-line);
+    border-radius: 11px 11px 0 0;
 }
 
-.PDABtn b {
-    width: 100%;
-    overflow: hidden;
+.special-event-category {
+    width: fit-content;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-blue);
+    font-size: .72rem;
+    font-weight: 650;
+}
+
+.special-event-card h3 {
+    margin: 14px 0 6px;
+    color: var(--text-heading);
+    font-size: 1.1rem;
+}
+
+.special-event-description {
+    flex: 1;
+    margin: 0 0 18px;
+    color: var(--text-muted);
+    font-size: .9rem;
+}
+
+.special-event-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+}
+
+.special-event-price {
+    color: var(--text-heading);
+}
+
+.special-event-link {
+    color: var(--accent-blue);
     font-size: .88rem;
     font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap
+    text-decoration: none;
 }
 
-.PDABtn p {
-    margin: 2px 0 0;
-    color: var(--status-green);
-    font-size: .72rem;
-    font-weight: 600
+.special-event-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.special-events-status {
+    padding: 20px;
+    border: 1px dashed var(--border-line);
+    border-radius: 10px;
+    color: var(--text-muted);
+    text-align: center;
 }
 
 #detailedContainer {

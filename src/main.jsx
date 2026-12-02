@@ -5,6 +5,7 @@ import {FallingLeaves } from 'falling-leaves/react';
 
 const PRODUCT_API = "https://shop.yash12007.com/products";
 const REVIEWS_API = "https://shop.yash12007.com/api/reviews";
+const EVENTS_API_URL = "https://www.yash12007.com/app/events.json";
 const APPS_INDEX_URL = "/Apps/index.json";
 const BRAND_IMAGE = "https://www.yash12007.com/192x192.png";
 
@@ -14,6 +15,15 @@ function priceOf(product) {
 
 function productId(product) {
   return product.ID || product.id;
+}
+
+function safeExternalUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function summarizeRatings(values) {
@@ -105,7 +115,8 @@ async function shareProduct(product) {
 
 function App() {
   const [products, setProducts] = useState([]);
-  const [publicApps, setPublicApps] = useState([]);
+  const [specialEvents, setSpecialEvents] = useState(null);
+  const [specialEventsError, setSpecialEventsError] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("featured");
@@ -140,14 +151,28 @@ function App() {
       if (active && Array.isArray(items)) setProducts(items.filter((item) => item.instock === "yes"));
     }).catch(() => { if (active) setLoadError(true); });
 
-    fetch(APPS_INDEX_URL).then((response) => response.ok ? response.json() : []).then((items) => {
-      if (active && Array.isArray(items)) setPublicApps(items);
-    }).catch(() => {});
-
     fetch("/store_ads.json").then((response) => response.ok ? response.json() : []).then((items) => {
       if (active && Array.isArray(items) && items.length) setBanner(items[0]);
     }).catch(() => {});
 
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(EVENTS_API_URL).then((response) => {
+      if (!response.ok) throw new Error(`Events request failed with status ${response.status}.`);
+      return response.json();
+    }).then((payload) => {
+      if (!Array.isArray(payload?.events)) throw new Error("Events response has an invalid format.");
+      if (active) setSpecialEvents(payload.events.filter((event) => event && typeof event.name === "string"));
+    }).catch((error) => {
+      if (active) {
+        console.error("Error fetching special events:", error);
+        setSpecialEvents([]);
+        setSpecialEventsError(true);
+      }
+    });
     return () => { active = false; };
   }, []);
 
@@ -203,7 +228,7 @@ function App() {
       });
     }).catch(() => {});
     return () => { active = false; };
-  }, [products, publicApps]);
+  }, [products]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -326,7 +351,28 @@ function App() {
       </div>
     </section>
       <main id="section">
-        <h1 style={{ margin: "20px auto" }}>Featured apps</h1>
+        {specialEvents !== null && <section className="special-events-section" aria-labelledby="special-events-heading">
+          <h2 id="special-events-heading">Special Events</h2>
+          {specialEventsError
+            ? <p className="special-events-status" role="status">Special events are temporarily unavailable.</p>
+            : specialEvents.length
+              ? <div className="special-events-grid">{specialEvents.map((event, index) => {
+                const eventUrl = safeExternalUrl(event.link);
+                const eventImageUrl = safeExternalUrl(event.data);
+                return <article className="special-event-card" key={event.id || `${event.name}-${index}`}>
+                  {eventImageUrl && <img className="special-event-image" src={eventImageUrl} alt={`${event.name} event artwork`} loading="lazy" decoding="async" />}
+                  <span className="special-event-category">{event.category || "Special event"}</span>
+                  <h3>{event.name}</h3>
+                  {event.description && <p className="special-event-description">{event.description}</p>}
+                  <div className="special-event-footer">
+                    {event.price && <strong className="special-event-price">{event.price}</strong>}
+                    {eventUrl && <a className="special-event-link" href={eventUrl} target="_blank" rel="noopener noreferrer">Explore event <span aria-hidden="true">↗</span></a>}
+                  </div>
+                </article>;
+              })}</div>
+              : <p className="special-events-status">No special events are available right now.</p>}
+        </section>}
+        <h2 style={{ margin: "20px auto" }}>Featured apps</h2>
         <div className="catalog-toolbar" aria-label="Catalog controls">
           <div className="category-tabs" role="tablist">{[["all", "All apps"], ["security", "Security"], ["productivity", "Productivity"], ["creative", "Creative"]].map(([value, label]) => <button key={value} className={`category-tab ${category === value ? "active" : ""}`} type="button" role="tab" aria-selected={category === value} onClick={() => setCategory(value)}>{label}</button>)}</div>
           <select className="catalog-sort" aria-label="Sort apps" value={sort} onChange={(event) => setSort(event.target.value)}><option value="featured">Sort: Featured</option><option value="price-low">Price: Low to high</option><option value="price-high">Price: High to low</option><option value="name">Name: A to Z</option></select>
@@ -334,8 +380,6 @@ function App() {
         <div className="catalog-meta"><span>Curated software</span><span><strong>{loadError ? "Catalog unavailable" : visibleProducts.length}</strong>{!loadError && ` ${visibleProducts.length === 1 ? "app" : "apps"}`}</span></div>
         <div id="viewer">{visibleProducts.map((product) => { const summary = productRatings[String(productId(product))]; return <article className="product-box-card" key={productId(product)} onClick={() => openProduct(product)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openProduct(product); } }} role="button" tabIndex={0} aria-label={`View ${product.Name} details`}><img src={product.Image?.[0] || BRAND_IMAGE} title={`${product.Name} icon`} alt={`${product.Name} application icon`} loading="lazy" /><button type="button" className="product-card-share" aria-label={`Share ${product.Name}`} title={`Share ${product.Name}`} onClick={(event) => { event.stopPropagation(); event.preventDefault(); shareProduct(product); }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 10.6 6.6-4.2m-6.6 7 6.6 4.2" /></svg></button><b>{product.Name}</b><span className="product-card-description" title={product.Description || ""}>{product.Description || ""}</span><span className="product-card-rating" aria-label={summary ? `${summary.average.toFixed(1)} out of 5 from ${summary.count} ratings` : "No ratings yet"}><strong>{summary ? summary.average.toFixed(1) : "—"}</strong><span className="product-rating-stars" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <span key={star} className={summary && star <= Math.round(summary.average) ? "filled" : ""}>★</span>)}</span><span className="product-rating-count">({summary?.count || 0})</span></span><span className="product-delivery-time">Delivery time: 0-1 day</span><div className="box-card-price">{priceOf(product)}</div></article>; })}{!loadError && products.length > 0 && visibleProducts.length === 0 && <p className="empty-state">No apps match your search yet.</p>}</div>
         {shareNotice && <div className="store-share-status" role="status">{shareNotice.startsWith("http") ? <><span>Copy link:</span> <a href={shareNotice}>{shareNotice}</a></> : shareNotice}</div>}
-        <h2 style={{ margin: "48px auto 18px" }}>Recommended for you</h2>
-        <div id="publicApps">{publicApps.map((app) => <a className="PDABtn" key={app.id} href={`?PID=${encodeURIComponent(app.id)}`} onClick={(event) => { event.preventDefault(); window.history.pushState({}, "", `?PID=${encodeURIComponent(app.id)}`); setSelectedProduct(null); setPidDetails(null); fetch(`/Apps/${encodeURIComponent(app.id)}.json`).then((response) => { if (!response.ok) throw new Error("App details unavailable"); return response.json(); }).then((details) => setPidDetails({ ...details, catalogEntry: app })).catch(() => setPidDetails({ Name: app.Name, description: "App details are temporarily unavailable.", catalogEntry: app })); window.scrollTo(0, 0); }}><img src={app.logoURL || BRAND_IMAGE} width="100" height="100" alt="" loading="lazy" /><b>{app.Name}</b><p>Free Download</p></a>)}</div>
       </main>
     </>}
     <Footer />
