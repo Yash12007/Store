@@ -67,6 +67,14 @@
 </head>
 <body>
     <div id="root"></div>
+    <script id="merchantWidgetScript" src="https://www.gstatic.com/shopping/merchant/merchantwidget.js" defer></script>
+    <script>
+        document.getElementById('merchantWidgetScript').addEventListener('load', function () {
+            merchantwidget.start({
+                merchant_id: 5587645429
+            });
+        });
+    </script>
     <script type="module" src="/src/main.jsx"></script>
     <script defer
         src="https://static.cloudflareinsights.com/beacon.min.js/v833ccba57c9e4d2798f2e76cebdd09a11778172276447"
