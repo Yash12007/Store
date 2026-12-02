@@ -35,6 +35,10 @@ The storefront is built with React and Vite. Product catalog data and reviews ar
 
 `Apps/` and `contents/` at the project root remain integration-owned source data. The `public/Apps/`, `public/contents/`, and `public/store_ads.json` files are deployment copies that Vite publishes at matching paths. Keep these public copies synchronized with their integration-owned sources before building and deploying; do not move the source directories. Product `PaymentMethods` lists accepted methods for the selected checkout provider; the checkout itself remains the authority for regional availability and eligibility.
 
+### Automatic sitemap
+
+`npm run generate:sitemap` refreshes `public/sitemap.xml` and the project-root `sitemap.xml` from the live product API and `public/Apps/index.json`. The sitemap is also refreshed automatically before every Vite build, and the GitHub Actions workflow rebuilds the store daily as well as on pushes.
+
 ## Contact
 
 For store support and business enquiries, visit [Yash12007.com](https://www.yash12007.com).
